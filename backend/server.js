@@ -7,7 +7,9 @@ import {
   addEntry,
   resetStory,
   MAX_PARTICIPANTS,
-  MAX_CHARS_PER_STORY
+  MAX_CHARS_PER_STORY,
+  GENRES,
+  GENRE_KEYS
 } from './storage.js';
 
 const app = express();
@@ -18,13 +20,15 @@ app.use(express.json({ limit: '1mb' }));
 app.get('/api/config', (_req, res) => {
   res.json({
     maxParticipants: MAX_PARTICIPANTS,
-    maxCharsPerStory: MAX_CHARS_PER_STORY
+    maxCharsPerStory: MAX_CHARS_PER_STORY,
+    genres: GENRES
   });
 });
 
-app.get('/api/stories', (_req, res) => {
+app.get('/api/stories', (req, res) => {
   try {
-    const stories = getAllStories();
+    const genre = req.query.genre;
+    const stories = getAllStories(genre);
     res.json(stories);
   } catch (err) {
     console.error(err);
@@ -47,7 +51,7 @@ app.get('/api/stories/:id', (req, res) => {
 
 app.post('/api/stories', (req, res) => {
   try {
-    const { title, content, author } = req.body || {};
+    const { title, content, author, genre } = req.body || {};
     if (!title || !title.trim()) {
       return res.status(400).json({ error: '故事标题不能为空' });
     }
@@ -57,13 +61,17 @@ app.post('/api/stories', (req, res) => {
     if (!author || !author.trim()) {
       return res.status(400).json({ error: '作者名称不能为空' });
     }
+    if (genre && !GENRE_KEYS.includes(genre)) {
+      return res.status(400).json({ error: '题材选择无效' });
+    }
     if (content.length > MAX_CHARS_PER_STORY) {
       return res.status(400).json({ error: `开篇内容不能超过 ${MAX_CHARS_PER_STORY} 字` });
     }
     const story = createStory({
       title: title.trim(),
       content: content.trim(),
-      author: author.trim()
+      author: author.trim(),
+      genre
     });
     res.status(201).json(story);
   } catch (err) {

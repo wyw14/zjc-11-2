@@ -32,6 +32,17 @@
       <section class="list-section">
         <div class="section-header">
           <h2>📚 故事广场</h2>
+          <div class="genre-filter">
+            <button
+              v-for="g in [{ key: '', label: '全部', emoji: '🌈' }, ...(config?.genres || [])]"
+              :key="g.key || 'all'"
+              :class="['genre-chip', { active: currentGenre === g.key }]"
+              @click="filterByGenre(g.key)"
+            >
+              <span class="genre-emoji">{{ g.emoji }}</span>
+              <span>{{ g.label }}</span>
+            </button>
+          </div>
         </div>
 
         <div v-if="loading" class="loading card">正在加载故事列表</div>
@@ -50,9 +61,12 @@
           >
             <div class="story-card-header">
               <h3 class="story-title">{{ s.title }}</h3>
-              <span
-                :class="['tag', s.locked ? 'tag-success' : 'tag-warning']"
-              >{{ s.locked ? '已完结' : '接龙中' }}</span>
+              <div class="card-tags">
+                <span class="tag tag-genre">{{ getGenreLabel(s.genre) }}</span>
+                <span
+                  :class="['tag', s.locked ? 'tag-success' : 'tag-warning']"
+                >{{ s.locked ? '已完结' : '接龙中' }}</span>
+              </div>
             </div>
             <div class="story-card-body">
               <div class="story-meta">
@@ -110,6 +124,21 @@
             </div>
           </div>
           <div class="form-group">
+            <label>选择题材</label>
+            <div class="genre-select">
+              <button
+                v-for="g in config?.genres || []"
+                :key="g.key"
+                :class="['genre-option', { active: form.genre === g.key }]"
+                type="button"
+                @click="form.genre = g.key"
+              >
+                <span class="genre-option-emoji">{{ g.emoji }}</span>
+                <span>{{ g.label }}</span>
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
             <label>开篇内容</label>
             <textarea
               v-model="form.content"
@@ -147,11 +176,23 @@ const loading = ref(false)
 const showCreate = ref(false)
 const submitting = ref(false)
 const submitError = ref('')
+const currentGenre = ref('')
 const form = ref({
   title: '',
   author: '',
-  content: ''
+  content: '',
+  genre: 'daily'
 })
+
+function getGenreLabel(key) {
+  const g = config.value?.genres?.find(x => x.key === key)
+  return g ? `${g.emoji} ${g.label}` : '☀️ 日常'
+}
+
+function filterByGenre(genre) {
+  currentGenre.value = genre
+  loadData()
+}
 
 const ongoingCount = computed(() => stories.value.filter(s => !s.locked).length)
 const lockedCount = computed(() => stories.value.filter(s => s.locked).length)
@@ -159,7 +200,8 @@ const lockedCount = computed(() => stories.value.filter(s => s.locked).length)
 async function loadData() {
   loading.value = true
   try {
-    const [list, cfg] = await Promise.all([api.getStories(), api.getConfig()])
+    const params = currentGenre.value ? { genre: currentGenre.value } : {}
+    const [list, cfg] = await Promise.all([api.getStories(params), api.getConfig()])
     stories.value = list
     config.value = cfg
   } catch (e) {
@@ -188,10 +230,11 @@ async function handleCreate() {
     const story = await api.createStory({
       title: form.value.title.trim(),
       author: form.value.author.trim(),
-      content: form.value.content.trim()
+      content: form.value.content.trim(),
+      genre: form.value.genre
     })
     showCreate.value = false
-    form.value = { title: '', author: '', content: '' }
+    form.value = { title: '', author: '', content: '', genre: 'daily' }
     router.push(`/story/${story.id}`)
   } catch (e) {
     submitError.value = e.message
@@ -267,10 +310,105 @@ onMounted(loadData)
 
 .section-header {
   margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .section-header h2 {
   font-size: 20px;
+  margin: 0;
+}
+
+.genre-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.genre-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.genre-chip:hover {
+  border-color: var(--primary-light);
+  color: var(--primary);
+}
+
+.genre-chip.active {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  border-color: transparent;
+  color: white;
+  font-weight: 500;
+}
+
+.genre-emoji {
+  font-size: 14px;
+}
+
+.genre-select {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.genre-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.genre-option:hover {
+  border-color: var(--primary-light);
+  color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.genre-option.active {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.genre-option-emoji {
+  font-size: 24px;
+}
+
+.card-tags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tag-genre {
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 11px;
+  padding: 2px 8px;
 }
 
 .story-grid {

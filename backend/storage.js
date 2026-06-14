@@ -9,6 +9,15 @@ const DATA_FILE = path.join(__dirname, 'data', 'stories.json');
 const MAX_PARTICIPANTS = 10;
 const MAX_CHARS_PER_STORY = 5000;
 
+const GENRES = [
+  { key: 'suspense', label: '悬疑', emoji: '🔍' },
+  { key: 'campus', label: '校园', emoji: '🎓' },
+  { key: 'fantasy', label: '奇幻', emoji: '✨' },
+  { key: 'daily', label: '日常', emoji: '☀️' }
+];
+
+const GENRE_KEYS = GENRES.map(g => g.key);
+
 function ensureDataDir() {
   const dir = path.dirname(DATA_FILE);
   if (!fs.existsSync(dir)) {
@@ -25,7 +34,15 @@ function readData() {
   }
   const raw = fs.readFileSync(DATA_FILE, 'utf-8');
   try {
-    return JSON.parse(raw);
+    const data = JSON.parse(raw);
+    if (data.stories) {
+      for (const id of Object.keys(data.stories)) {
+        if (!data.stories[id].genre || !GENRE_KEYS.includes(data.stories[id].genre)) {
+          data.stories[id].genre = 'daily';
+        }
+      }
+    }
+    return data;
   } catch (e) {
     return { stories: {} };
   }
@@ -61,6 +78,7 @@ function formatStoryDetail(story) {
   return {
     id: story.id,
     title: story.title,
+    genre: story.genre,
     createdAt: story.createdAt,
     updatedAt: story.updatedAt,
     entryCount: story.entries.length,
@@ -74,13 +92,15 @@ function formatStoryDetail(story) {
   };
 }
 
-export function createStory({ title, content, author }) {
+export function createStory({ title, content, author, genre }) {
   const data = readData();
   const id = generateId();
   const now = Date.now();
+  const validGenre = GENRE_KEYS.includes(genre) ? genre : 'daily';
   const story = {
     id,
     title,
+    genre: validGenre,
     createdAt: now,
     updatedAt: now,
     entries: [{
@@ -97,13 +117,18 @@ export function createStory({ title, content, author }) {
   return formatStoryDetail(story);
 }
 
-export function getAllStories() {
+export function getAllStories(filterGenre = null) {
   const data = readData();
-  return Object.values(data.stories)
+  let stories = Object.values(data.stories);
+  if (filterGenre && GENRE_KEYS.includes(filterGenre)) {
+    stories = stories.filter(s => s.genre === filterGenre);
+  }
+  return stories
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .map(s => ({
       id: s.id,
       title: s.title,
+      genre: s.genre,
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
       entryCount: s.entries.length,
@@ -181,4 +206,4 @@ export function resetStory(storyId) {
   return { success: true, story: formatStoryDetail(story) };
 }
 
-export { MAX_PARTICIPANTS, MAX_CHARS_PER_STORY };
+export { MAX_PARTICIPANTS, MAX_CHARS_PER_STORY, GENRES, GENRE_KEYS };

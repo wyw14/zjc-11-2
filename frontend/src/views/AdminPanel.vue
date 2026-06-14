@@ -27,6 +27,7 @@
               <thead>
                 <tr>
                   <th>故事标题</th>
+                  <th>题材</th>
                   <th class="num-col">参与人数</th>
                   <th class="num-col">段数</th>
                   <th class="num-col">字数</th>
@@ -42,6 +43,9 @@
                       <span class="story-name">{{ s.title }}</span>
                     </router-link>
                     <span class="story-id">#{{ s.id.slice(0, 8) }}</span>
+                  </td>
+                  <td>
+                    <span class="tag tag-genre">{{ getGenreLabel(s.genre) }}</span>
                   </td>
                   <td class="num-col">
                     <span
@@ -152,6 +156,7 @@ import { formatTime } from '../utils.js'
 
 const router = useRouter()
 const stories = ref([])
+const config = ref(null)
 const loading = ref(false)
 const resetting = ref(null)
 const resetError = ref('')
@@ -165,10 +170,17 @@ function showToast(message, type = 'success') {
   setTimeout(() => (toast.value.show = false), 2800)
 }
 
+function getGenreLabel(key) {
+  const g = config.value?.genres?.find(x => x.key === key)
+  return g ? `${g.emoji} ${g.label}` : '☀️ 日常'
+}
+
 async function loadStories() {
   loading.value = true
   try {
-    stories.value = await api.getStories()
+    const [list, cfg] = await Promise.all([api.getStories(), api.getConfig()])
+    stories.value = list
+    config.value = cfg
   } catch (e) {
     showToast('加载失败：' + e.message, 'error')
   } finally {
@@ -313,6 +325,13 @@ onMounted(loadStories)
 .time {
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.tag-genre {
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 12px;
+  padding: 3px 10px;
 }
 
 .actions {

@@ -19,11 +19,14 @@
         <header class="story-header card">
           <div class="header-top">
             <h1 class="story-title">{{ story.title }}</h1>
-            <span
-              :class="['tag', story.locked ? 'tag-success' : 'tag-warning']"
-            >
-              {{ story.locked ? '已完结' : '接龙中' }}
-            </span>
+            <div class="header-tags">
+              <span class="tag tag-genre">{{ getGenreLabel(story.genre) }}</span>
+              <span
+                :class="['tag', story.locked ? 'tag-success' : 'tag-warning']"
+              >
+                {{ story.locked ? '已完结' : '接龙中' }}
+              </span>
+            </div>
           </div>
           <div v-if="story.locked && story.lockedReason" class="lock-reason">
             🔒 {{ story.lockedReason }}
@@ -165,11 +168,17 @@ const props = defineProps({
 
 const route = useRoute()
 const story = ref(null)
+const config = ref(null)
 const loading = ref(false)
 const submitting = ref(false)
 const submitError = ref('')
 const form = ref({ author: '', content: '' })
 const chatListRef = ref(null)
+
+function getGenreLabel(key) {
+  const g = config.value?.genres?.find(x => x.key === key)
+  return g ? `${g.emoji} ${g.label}` : '☀️ 日常'
+}
 
 const progressPct = computed(() => {
   if (!story.value) return 0
@@ -211,7 +220,12 @@ function avatarColor(name) {
 async function loadStory() {
   loading.value = true
   try {
-    story.value = await api.getStory(props.id || route.params.id)
+    const [s, cfg] = await Promise.all([
+      api.getStory(props.id || route.params.id),
+      api.getConfig()
+    ])
+    story.value = s
+    config.value = cfg
   } catch (e) {
     console.error(e)
     story.value = null
@@ -282,6 +296,21 @@ onMounted(loadStory)
   font-size: 24px;
   font-weight: 700;
   line-height: 1.3;
+}
+
+.header-tags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tag-genre {
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 12px;
+  padding: 3px 10px;
 }
 
 .lock-reason {
